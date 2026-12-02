@@ -1,4 +1,4 @@
-// REVISION: flow-v170-dry-scenes
+// REVISION: flow-v195-system
 //
 // The quick way to write a scene: extend PixelScene and paint pixels. It
 // does what every scene otherwise does by hand: eases the level and the
@@ -16,7 +16,8 @@
 //   }
 //
 // Override `update(d)` to move things once a frame (paint may run more often,
-// or less), and `resize(d)` to set up per-size state.
+// or less), `resize(d)` to set up per-size state, and `overlay(out, d)` to
+// write over the folded cells (a label's letters) before the waiting look.
 
 import { Cells, DEFAULT_COLOR, isTall } from './cells'
 import { easeNight } from './night'
@@ -168,6 +169,9 @@ export abstract class PixelScene implements Scene {
   /** The grid changed size (and on the first frame): set up per-size state. */
   protected resize(_d: Dials): void {}
 
+  /** Write over the frame's cells once the pixels are folded (text: a label's letters), before the waiting look tones it. */
+  protected overlay(_out: Cells, _d: Dials): void {}
+
   /** This frame's dials: one object, refilled each call (read it during the call it's handed to; don't keep it). */
   protected dials(): Dials {
     const d = this.d
@@ -266,6 +270,7 @@ export abstract class PixelScene implements Scene {
       } else if (mask === 0 && bg === CLEAR) out.blank(cell)
       else out.set(cell, QUAD[mask]!, fg, bg)
     }
+    this.overlay(out, this.dials())
     waitTone(out, this.kWait, this.t, undefined, p.lamps)
     return out
   }

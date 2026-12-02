@@ -1,4 +1,4 @@
-// REVISION: flow-v193-test-engine
+// REVISION: flow-v195-system
 
 import type { EngineInterface, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
@@ -18,6 +18,7 @@ import { Colony } from '../hooks/colony'
 import { Train } from '../hooks/train'
 import { Roadster } from '../hooks/roadster'
 import { Doom } from '../hooks/doom'
+import { SystemMap, modelLabel } from '../hooks/system'
 import { makeScene, nextStyle, SCENES, STYLES, styleNamed, type SceneName } from '../hooks/styles'
 import { finishSave, openSession, planSave, runScene, type SceneCtx } from '../hooks/register'
 import { coverage, frameSvg, gridPixels, SVG_LIMIT } from '../hooks/svg'
@@ -3308,7 +3309,8 @@ test("picker layout: fits the room it has, thumbnails at the band's 5 rows where
   expect(pickLayout(10, 50, STYLES.length)).toBeUndefined()
   // Inline it asks for no more than it needs, and never a whole screen.
   expect(pickRows(80)).toBeLessThanOrEqual(28)
-  expect(pickRows(200)).toBeLessThan(pickRows(80))
+  // (A wider one never needs more: at 80 the tiles shrink to fit, so with more scenes the two can come out alike.)
+  expect(pickRows(200)).toBeLessThanOrEqual(pickRows(80))
   // Number keys for the first ten scenes; keys name scenes and nothing else.
   expect([0, 8, 9, 10].map(hotkeyFor)).toEqual(['1', '9', '0', undefined])
   expect(sceneOfKey('pick:surf')).toBe('surf')
@@ -3775,7 +3777,7 @@ test('crew: only places the layout can show are given; less room sends the rest 
 })
 
 /** The scenes that give each subagent a companion of its own. */
-const CREW_SCENES = ['fire', 'surf', 'ski', 'balloon', 'falcon', 'starship', 'engine', 'train', 'avalon', 'doom', 'doom3d'] as const
+const CREW_SCENES = ['fire', 'surf', 'ski', 'balloon', 'falcon', 'starship', 'engine', 'train', 'avalon', 'doom', 'doom3d', 'system'] as const
 
 test('companion scenes: each agent gets one that arrives, is marked where it is, and leaves when done, in the band and the spine', () => {
   for (const style of CREW_SCENES) {
@@ -4613,4 +4615,122 @@ test("pi and opencode show a reply as it is (no `!` before what was wrong), a du
 test('the clock every adapter reads is the local time of day', () => {
   const at = new Date(2026, 9, 15, 19, 7, 30).getTime()
   expect(clockAt(at)).toEqual({ hour: 19, minute: 7 })
+})
+
+test('activity: a log of the work by kind, for the system scene: each kind its station, a subagent\'s marked, a failure too; the latest 32 kept, in order', () => {
+  const a = new Activity()
+  a.turnStarted()
+  a.turnStarted() // the same turn: no second word from you
+  a.modelStep('high')
+  a.read()
+  a.edited(5, true)
+  a.ranCommand()
+  a.failed()
+  a.usedTool()
+  a.spawnedAgent()
+  expect(a.work.map(w => [w.station, w.sub, w.failed])).toEqual([
+    ['you', false, false],
+    ['model', false, false],
+    ['read', false, false],
+    ['edit', true, false],
+    ['shell', false, false],
+    ['shell', false, true],
+    ['tools', false, false],
+    ['agents', false, false],
+  ])
+  for (let i = 0; i < 50; i++) a.read()
+  expect(a.work.length).toBe(32)
+  const seqs = a.work.map(w => w.seq)
+  expect(seqs).toEqual(seqs.slice().sort((x, y) => x - y))
+  expect(seqs[31]).toBe(58)
+})
+
+test('system: work sends a pulse to its station, which lights; a failure marks it till you speak; what came before it is never replayed', () => {
+  type Inside = { lit: Float64Array; errors: Int32Array; pulses: unknown[] }
+  const a = new Activity()
+  for (let i = 0; i < 10; i++) a.read()
+  const f = makeScene('system', 3) as SystemMap
+  const inside = f as unknown as Inside
+  const NODES = ['you', 'model', 'read', 'edit', 'shell', 'tools', 'agents']
+  const run = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      f.work = a.work
+      f.step()
+    }
+  }
+  f.strength = 5
+  f.ensure(120, 5)
+  run(5)
+  // The reads before it: not replayed.
+  expect(inside.pulses.length).toBe(0)
+  expect(inside.lit[NODES.indexOf('read')]).toBe(0)
+  a.ranCommand()
+  a.failed()
+  run(1)
+  expect(inside.pulses.length).toBe(2)
+  // Till the light reaches the shell, however long its track is here: it lights as it lands.
+  const shell = NODES.indexOf('shell')
+  for (let i = 0; i < 200 && inside.errors[shell] === 0; i++) run(1)
+  expect(inside.errors[shell]).toBe(1)
+  expect(inside.lit[shell]! > 0.9).toBe(true)
+  run(40)
+  a.turnEnded()
+  a.turnStarted()
+  run(1)
+  expect(inside.errors[shell]).toBe(0)
+  // The same in the spine, and the frame the same however often it's drawn.
+  f.ensure(22, 40)
+  a.edited(3)
+  run(20)
+  const g1 = Array.from(f.grid().words)
+  expect(Array.from(f.grid().words)).toEqual(g1)
+})
+
+test('system: only the work moves it, never the level: at 10 with no new work, every frame the same; one piece of work, and it moves', () => {
+  const a = new Activity()
+  a.read()
+  const f = makeScene('system', 7) as SystemMap
+  f.strength = 10
+  f.ensure(120, 5)
+  const frame = () => {
+    f.work = a.work
+    f.context = 40
+    f.step()
+    return Array.from(f.grid().words)
+  }
+  // The context's share eases in, then nothing moves.
+  for (let i = 0; i < 400; i++) frame()
+  const still = frame()
+  for (let i = 0; i < 30; i++) expect(frame()).toEqual(still)
+  a.ranCommand()
+  let moved = false
+  for (let i = 0; i < 10; i++) moved ||= frame().some((w, k) => w !== still[k])
+  expect(moved).toBe(true)
+})
+
+test('system: the hub names the model as lot-map does', () => {
+  expect(modelLabel('claude-opus-5-5[1m]')).toBe('opus 5.5')
+  expect(modelLabel('claude-haiku-5-5-20260101')).toBe('haiku 5.5')
+  expect(modelLabel('anthropic/claude-sonnet-5-5')).toBe('sonnet 5.5')
+  expect(modelLabel('gpt-5')).toBe('gpt-5')
+  expect(modelLabel('')).toBe('')
+})
+
+test('system: with no work fed (a preview, a thumbnail) it makes its own, as busy as the level; none at 1, nor while Claude waits on you', () => {
+  type Inside = { pulses: unknown[] }
+  const count = (level: number, waiting: boolean) => {
+    const f = makeScene('system', 5) as SystemMap
+    f.strength = level
+    f.waiting = waiting
+    f.ensure(120, 5)
+    let n = 0
+    for (let i = 0; i < 600; i++) {
+      f.step()
+      n += (f as unknown as Inside).pulses.length
+    }
+    return n
+  }
+  expect(count(1, false)).toBe(0)
+  expect(count(10, false) > count(4, false)).toBe(true)
+  expect(count(10, true) < count(10, false) / 4).toBe(true)
 })

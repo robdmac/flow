@@ -1,4 +1,4 @@
-// REVISION: flow-v191-tidy
+// REVISION: flow-v195-system
 //
 // What every harness adapter (Claude Code's register.tsx, opencode's
 // opencode/tui.ts, pi's pi/index.ts) does the same way: one scene instance per style (so a switch resumes where
@@ -98,6 +98,10 @@ export class SceneDriver {
     f.coverageBoost = this.activity.coverageBoost
     // Each subagent on its own, for the scenes that give each a companion.
     f.agents = this.activity.roster.dials()
+    // The work by kind, for a scene that shows which (the system), and how full the context is.
+    f.work = this.activity.work
+    f.context = this.activity.contextPercent
+    f.model = this.activity.model
     f.tint = this.tint()
     f.night = this.isNight()
     f.waiting = this.waiting()

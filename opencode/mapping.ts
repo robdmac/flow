@@ -1,4 +1,4 @@
-// REVISION: flow-v4-hygiene
+// REVISION: flow-v195-system
 //
 // opencode's events in the heat model's terms, for the session on screen and
 // the subagents it runs (child sessions, each with its `parentID`). Pure (no
@@ -232,7 +232,7 @@ export class OpenCodeWork {
           a.turnEnded()
           this.running.clear()
           a.toolsInFlight = 0
-          if (e.type === 'session.execution.failed') a.failed()
+          if (e.type === 'session.execution.failed') a.failed('model')
           return
         }
         const child = this.children.get(agent!)
