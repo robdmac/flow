@@ -1,4 +1,4 @@
-// REVISION: flow-v192-roadster
+// REVISION: flow-v195-system
 //
 // The scenes, all driven by the same dials (strength 0..10, coverage boost,
 // the agents one by one, tint, night, waiting): SCENES, the one list of them (each scene file exports its
@@ -13,6 +13,7 @@
 // waits on the person the fire banks: low flames over a bed of coals along
 // the bottom, glowing and fading with each slow breath (waiting.ts).
 
+import type { WorkEvent } from './activity'
 import type { AgentDial } from './agents'
 import { Crew, failed, type AgentMark, type Mate } from './crew'
 import { AsciiFire, colorFor, glyphFor, params, SMOKE_TIPS } from './fire'
@@ -35,6 +36,7 @@ import { trainScene } from './train'
 import { earthriseScene } from './earthrise'
 import { doom3dScene, doomScene } from './doom'
 import { roadsterScene } from './roadster'
+import { systemScene } from './system'
 
 
 /** What shows over a scene: smoke after a failure or a compaction, blue when the context is nearly full. */
@@ -54,6 +56,17 @@ export interface Scene {
   agents?: readonly AgentDial[]
   /** Where each agent's companion is drawn this frame (cells): desktop's hover cards sit over them. */
   agentMarks?(): readonly AgentMark[]
+  /**
+   * The latest pieces of work by kind, oldest first (`Activity.work`, shared:
+   * read it, take those past the last `seq` seen, never change it). Undefined
+   * where nothing feeds it (a preview, a thumbnail): a scene showing work by
+   * kind makes up its own then, as busy as the level.
+   */
+  work?: readonly WorkEvent[]
+  /** How full the context window is, 0..100 (0 where the host doesn't say). */
+  context?: number
+  /** The model the main loop runs on ('' or undefined: unknown). */
+  model?: string
   tint: Tint
   /** Night, for the scenes that have one (the rest have no such field and ignore it). */
   night?: boolean
@@ -582,6 +595,7 @@ export const SCENES = [
   doomScene,
   doom3dScene,
   roadsterScene,
+  systemScene,
 ] as const
 export type SceneName = (typeof SCENES)[number]['name']
 export const STYLES: readonly SceneName[] = SCENES.map(d => d.name)

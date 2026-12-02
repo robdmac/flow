@@ -1,4 +1,4 @@
-// REVISION: flow-v192-roadster
+// REVISION: flow-v196-ci-focus
 //
 // Flow for Claude Code, by Rob Macrae: ambient scenes (a fire, the surf, a ski run,
 // rockets, a hot-air balloon and more) drawn as one terminal `Raster` in the
@@ -106,7 +106,7 @@ import {
 } from './picker'
 
 
-const FLOW_REVISION = 'flow-v192-roadster'
+const FLOW_REVISION = 'flow-v196-ci-focus'
 const PLUGIN = 'flow-scenes'
 const KEY = 'flow'
 /** The command. */
@@ -1188,6 +1188,7 @@ export const register: Register = (on, options) => {
       activity.roster.heard(agentId)
     }
     activity.modelStep(e.effort, isSubagent)
+    if (!isSubagent && e.model) activity.model = e.model
     for await (const chunk of next(e)) {
       if (chunk.kind === 'text' || chunk.kind === 'thinking') {
         activity.streamed(chunk.text.length, chunk.kind, isSubagent)

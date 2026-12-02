@@ -1,4 +1,4 @@
-// REVISION: flow-v173-directory
+// REVISION: flow-v195-system
 //
 // How busy the agent is: the work → scene mapping for `/flow auto`. Events
 // add "heat" (the metaphor from when the only scene was a fire), the heat
@@ -11,7 +11,8 @@
 // It keeps what every loop waits on (waits.ts, one tracker for the main loop
 // and the subagents), says which tint shows: smoke after a failure or a
 // compaction, blue when the context is nearly full, and keeps the roster of
-// subagents, each on its own (agents.ts: the scenes' companions). Pure: no
+// subagents, each on its own (agents.ts: the scenes' companions), and a short
+// log of the work itself, by kind (`work`: the system scene's stations). Pure: no
 // `$`, so it is unit-tested directly.
 //
 // Calibrated so the range reads as work, not chatter (see the calibration
@@ -22,6 +23,21 @@
 import { Roster } from './agents'
 import type { Tint } from './styles'
 import { Waits } from './waits'
+
+/** What a piece of work was, for a scene that shows which (the system scene's stations): the person, a model step, a tool's kind, a subagent. */
+export type Station = 'you' | 'model' | 'read' | 'edit' | 'shell' | 'tools' | 'agents'
+export const STATIONS: readonly Station[] = ['you', 'model', 'read', 'edit', 'shell', 'tools', 'agents']
+
+/** One piece of work, in the order they came (`seq` counts up): from a subagent's loop (`sub`), or one that failed. */
+export interface WorkEvent {
+  seq: number
+  station: Station
+  sub: boolean
+  failed: boolean
+}
+
+/** How many pieces of work `Activity.work` keeps: more than a frame's worth, so a scene stepped every frame misses none. */
+const WORK_KEPT = 32
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | number | undefined
 
@@ -68,6 +84,8 @@ export class Activity {
   floor = 3
   smokeFrames = 0
   contextPercent = 0
+  /** The model the main loop runs on, as the host names it ('' unknown): the system scene's hub shows it. */
+  model = ''
   /** Frames this turn has been running (none between turns), not counting time it waited on the person. */
   turnFrames = 0
   /** The calls waiting on the person (a permission ask, a question, a plan to approve), in every loop. */
@@ -76,13 +94,28 @@ export class Activity {
   private pendingChars = 0
   /** Each subagent on its own (working, quiet, waiting on you, done): the scenes' `agents` dial. */
   readonly roster = new Roster(this.waits)
+  /**
+   * The latest pieces of work, oldest first (at most WORK_KEPT): a scene
+   * takes those past the last `seq` it saw, so every driver sharing this
+   * activity (terminal and desktop) sees each one.
+   */
+  readonly work: WorkEvent[] = []
+  private workSeq = 0
 
   private add(n: number): void {
     this.heat = Math.min(MAX_HEAT, this.heat + n)
   }
 
+  private did(station: Station, sub = false, failed = false): void {
+    if (this.work.length >= WORK_KEPT) this.work.shift()
+    this.work.push({ seq: ++this.workSeq, station, sub, failed })
+  }
+
   turnStarted(): void {
-    if (!this.isTurnActive) this.turnFrames = 0
+    if (!this.isTurnActive) {
+      this.turnFrames = 0
+      this.did('you')
+    }
     this.isTurnActive = true
   }
 
@@ -145,6 +178,7 @@ export class Activity {
   modelStep(effort: Effort, isSubagent = false): void {
     if (!isSubagent) this.floor = effortFloor(effort)
     this.add(isSubagent ? 0.2 : 0.4)
+    this.did('model', isSubagent)
   }
 
   /** Streamed output; thinking counts half. Applied per frame at a capped rate. */
@@ -155,28 +189,34 @@ export class Activity {
   /** Code written: a flare scaled by the lines changed. */
   edited(lines: number, isSubagent = false): void {
     this.add(Math.min(4, 1 + lines / 15) * (isSubagent ? SUBAGENT_WEIGHT : 1))
+    this.did('edit', isSubagent)
   }
 
   ranCommand(isSubagent = false): void {
     this.add(isSubagent ? SUBAGENT_WEIGHT : 1)
+    this.did('shell', isSubagent)
   }
 
   read(isSubagent = false): void {
     this.add(isSubagent ? 0.25 : 0.5)
+    this.did('read', isSubagent)
   }
 
   /** Any other tool (an MCP server's, one with no word of its own here): work of a size unknown, a small spark as a read is. */
   usedTool(isSubagent = false): void {
     this.add(isSubagent ? 0.25 : 0.5)
+    this.did('tools', isSubagent)
   }
 
   /** The Agent tool: a small spark; the running count does the rest. */
   spawnedAgent(): void {
     this.add(0.5)
+    this.did('agents')
   }
 
-  /** A command failed: the scene dips and shows smoke for ~2 s. */
-  failed(): void {
+  /** A command failed (or, from `station`, something else did: a turn's model call): the scene dips and shows smoke for ~2 s. */
+  failed(station: Station = 'shell'): void {
+    this.did(station, false, true)
     this.smokeFrames = FAIL_SMOKE
     this.heat = Math.max(0, this.heat - 2)
   }

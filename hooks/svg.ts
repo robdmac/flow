@@ -1,4 +1,4 @@
-// REVISION: flow-v171-dry-adapter
+// REVISION: flow-v195-system
 //
 // A scene's frame as one SVG for Claude desktop, which has no Raster: the
 // cell grid is rasterized to a small RGBA image, 2 × 4 pixels a cell (each
@@ -42,6 +42,28 @@ const SHAPES = new Map<number, number>([
   [0x2502, 0b01010101], // │ a line down the cell
   [0x2571, 0b01011010], // ╱ bottom left to top right
   [0x2572, 0b10100101], // ╲ top left to bottom right
+  // The system scene's diagram: its corners and junctions, heavy as light (its wear shows in the color).
+  [0x2501, 0b00110000], // ━
+  [0x2503, 0b01010101], // ┃
+  [0x256d, 0b01110000], // ╭ right and down
+  [0x250f, 0b01110000], // ┏
+  [0x256e, 0b01010000], // ╮ left and down
+  [0x2513, 0b01010000], // ┓
+  [0x2570, 0b00110101], // ╰ up and right
+  [0x2517, 0b00110101], // ┗
+  [0x256f, 0b00010101], // ╯ up and left
+  [0x251b, 0b00010101], // ┛
+  [0x251c, 0b01110101], // ├
+  [0x2523, 0b01110101], // ┣
+  [0x2524, 0b01010101], // ┤
+  [0x252b, 0b01010101], // ┫
+  [0x252c, 0b01110000], // ┬
+  [0x2533, 0b01110000], // ┳
+  [0x2534, 0b00110101], // ┴
+  [0x253b, 0b00110101], // ┻
+  [0x253c, 0b01110101], // ┼
+  [0x254b, 0b01110101], // ╋
+  [0x2022, 0b00001100], // • a small light
   [0x00b7, 0b00000100], // · a star: one pixel
   [0x002a, 0b00111100], // * a bright star
   [0x25cf, 0b00111100], // ● a light
