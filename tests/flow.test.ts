@@ -1,4 +1,4 @@
-// REVISION: flow-v195-system
+// REVISION: flow-v196-ci-focus
 
 import type { EngineInterface, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
@@ -3451,7 +3451,10 @@ test('the picker: the focus ring moving (the arrows, Tab) lights its tile and na
   mock.store(on)
   engine(on)
   panes(on)
+  // The engine's own answer to a ui.focus raised for a plugin: 2.1.334's test engine reaches it only
+  // through a stub for every plugin ({ plugin: '*' }); 2.1.293's (CI's) knows no such filter, only the plain one.
   on('ui.focus', { plugin: '*' }, () => ({}))
+  on('ui.focus', () => ({}))
   await start($)
   await flow($, 'pick')
   const ui = await $.ui.mount({ plugin: 'flow-scenes', surface: 'terminal', ...PICK_PANE })
