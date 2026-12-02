@@ -1,4 +1,4 @@
-// REVISION: flow-v192-roadster
+// REVISION: flow-v193-test-engine
 
 import type { EngineInterface, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
@@ -46,6 +46,7 @@ const BAND = {
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 12,
     bodyColumns: 60,
@@ -3448,7 +3449,7 @@ test('the picker: the focus ring moving (the arrows, Tab) lights its tile and na
   mock.store(on)
   engine(on)
   panes(on)
-  on('ui.focus', () => ({}))
+  on('ui.focus', { plugin: '*' }, () => ({}))
   await start($)
   await flow($, 'pick')
   const ui = await $.ui.mount({ plugin: 'flow-scenes', surface: 'terminal', ...PICK_PANE })

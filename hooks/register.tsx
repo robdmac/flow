@@ -1,4 +1,4 @@
-// REVISION: flow-v192-roadster
+// REVISION: flow-v193-test-engine
 //
 // Flow for Claude Code, by Rob Macrae: ambient scenes (a fire, the surf, a ski run,
 // rockets, a hot-air balloon and more) drawn as one terminal `Raster` in the
@@ -106,7 +106,7 @@ import {
 } from './picker'
 
 
-const FLOW_REVISION = 'flow-v192-roadster'
+const FLOW_REVISION = 'flow-v193-test-engine'
 const PLUGIN = 'flow-scenes'
 const KEY = 'flow'
 /** The command. */
